@@ -15,6 +15,23 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Write signing key
+        env:
+          KEY_STORE: ${{ secrets.KEY_STORE }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          : "${KEY_STORE:?Missing secret KEY_STORE}"
+          : "${KEY_STORE_PASSWORD:?Missing secret KEY_STORE_PASSWORD}"
+          : "${ALIAS:?Missing secret ALIAS}"
+          : "${KEY_PASSWORD:?Missing secret KEY_PASSWORD}"
+          printf "%s" "$KEY_STORE" | base64 --decode > key.jks
+          printf 'storePassword=%s\n' "${KEY_STORE_PASSWORD//\\/\\\\}" > keystore.properties
+          printf 'keyAlias=%s\n' "${ALIAS//\\/\\\\}" >> keystore.properties
+          printf 'keyPassword=%s\n' "${KEY_PASSWORD//\\/\\\\}" >> keystore.properties
+          printf 'storeFile=%s/key.jks\n' "$PWD" >> keystore.properties
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
