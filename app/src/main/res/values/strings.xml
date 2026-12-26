@@ -75,8 +75,14 @@
     <string name="settings_shortcuts_section">Shortcuts</string>
     <string name="settings_shortcuts">Home screen shortcuts</string>
     <string name="settings_about">About</string>
-    <string name="settings_author">Author: 酷安@l奋斗的小青年</string>
+    <string name="settings_app_desc">A standalone KernelSU WebUI client for opening and browsing module WebUI pages on Magisk, KernelSU and APatch. Supports home screen shortcuts for modules, custom icons and names, and a One UI inspired interface.</string>
+    <string name="settings_changelog">Changelog</string>
+    <string name="settings_project_url">Project URL</string>
+    <string name="project_url">https://github.com/24kshare/KsuWebUI-Plus</string>
     <string name="settings_version">Version %s</string>
+    <string name="changelog_empty">No changelog yet</string>
+    <string name="changelog_title">Changelog</string>
+    <string name="changelog_close">Close</string>
     <string name="webui_load_failed">Could not load WebUI</string>
     <string name="webui_load_failed_message">The module page could not be loaded.</string>
     <string name="shortcut_list_title">Home screen shortcuts</string>
