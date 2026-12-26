@@ -20,8 +20,6 @@ class FileSystemService : RootService() {
     }
 
     companion object {
-        private const val ROOT_TIMEOUT_MS = 8_000L
-
         private sealed class Status {
             data object Uninitialized : Status()
             data object CheckRoot : Status()
@@ -29,25 +27,26 @@ class FileSystemService : RootService() {
         }
 
         private var status: Status = Status.Uninitialized
-        private var timeout: Runnable? = null
-
         private val connection = object : ServiceConnection {
             override fun onServiceConnected(p0: ComponentName, p1: IBinder) {
-                timeout?.let(App.handler::removeCallbacks)
-                timeout = null
                 val fs = FileSystemManager.getRemote(p1)
                 status = Status.ServiceAvailable(fs)
-                pendingListeners.forEach { listener ->
-                    listener.onServiceAvailable(fs)
-                    pendingListeners.remove(listener)
+                pendingListeners.forEach { l ->
+                    l.onServiceAvailable(fs)
+                    pendingListeners.remove(l)
                 }
             }
 
             override fun onServiceDisconnected(p0: ComponentName) {
-                timeout?.let(App.handler::removeCallbacks)
-                timeout = null
+                // root 服务进程已退出（通常是被系统回收），
+                // 这里必须把状态清掉并通知等待者，否则界面会永远停在 Loading。
                 status = Status.Uninitialized
+                pendingListeners.forEach { l ->
+                    l.onLaunchFailed()
+                    pendingListeners.remove(l)
+                }
             }
+
         }
         private val pendingListeners = CopyOnWriteArraySet<Listener>()
 
@@ -59,42 +58,34 @@ class FileSystemService : RootService() {
             }
             pendingListeners.add(listener)
             if (status == Status.Uninitialized) {
-                launchService()
+                checkRoot()
             }
         }
 
-        @MainThread
-        fun prewarm() {
-            if (status == Status.Uninitialized) {
-                launchService()
+        private fun checkRoot() {
+            status = Status.CheckRoot
+            App.executor.submit {
+                // 复用主 shell 判断 root，不再单独 build 一个 shell。
+                // 首次调用会 spawn 一次 su，之后整个进程生命周期都不会再申请。
+                val isRoot = runCatching { rootShell().isRoot }.getOrDefault(false)
+                App.handler.post {
+                    if (isRoot) {
+                        launchService()
+                    } else {
+                        // 授权被拒时丢弃缓存里的非 root shell，用户下次授权后可以重新创建
+                        runCatching { rootShell().close() }
+                        status = Status.Uninitialized
+                        pendingListeners.forEach { l ->
+                            l.onLaunchFailed()
+                            pendingListeners.remove(l)
+                        }
+                    }
+                }
             }
         }
 
         private fun launchService() {
-            status = Status.CheckRoot
-            val timeoutRunnable = Runnable {
-                if (status == Status.CheckRoot) {
-                    status = Status.Uninitialized
-                    failPending()
-                }
-            }
-            timeout = timeoutRunnable
-            App.handler.postDelayed(timeoutRunnable, ROOT_TIMEOUT_MS)
-            try {
-                bind(Intent(App.instance, FileSystemService::class.java), connection)
-            } catch (_: Exception) {
-                timeout?.let(App.handler::removeCallbacks)
-                timeout = null
-                status = Status.Uninitialized
-                failPending()
-            }
-        }
-
-        private fun failPending() {
-            pendingListeners.forEach { listener ->
-                listener.onLaunchFailed()
-                pendingListeners.remove(listener)
-            }
+            bind(Intent(App.instance, FileSystemService::class.java), connection)
         }
 
         fun removeListener(listener: Listener) {

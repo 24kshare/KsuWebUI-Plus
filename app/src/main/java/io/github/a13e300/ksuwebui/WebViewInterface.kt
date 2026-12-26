@@ -27,7 +27,8 @@ class WebViewInterface(
 
     @JavascriptInterface
     fun exec(cmd: String): String {
-        return withNewRootShell(true) { ShellUtils.fastCmd(this, cmd) }
+        // 复用共享 shell，不再每条命令 spawn 一个新的 su
+        return ShellUtils.fastCmd(cmd)
     }
 
     @JavascriptInterface
@@ -42,12 +43,12 @@ class WebViewInterface(
 
         val cwd = opts.optString("cwd")
         if (!TextUtils.isEmpty(cwd)) {
-            sb.append("cd ${cwd};")
+            sb.append("cd ${shellQuote(cwd)};")
         }
 
         opts.optJSONObject("env")?.let { env ->
             env.keys().forEach { key ->
-                sb.append("export ${key}=${env.getString(key)};")
+                sb.append("export ${key}=${shellQuote(env.getString(key))};")
             }
         }
     }
@@ -62,9 +63,11 @@ class WebViewInterface(
         processOptions(finalCommand, options)
         finalCommand.append(cmd)
 
-        val result = withNewRootShell(true) {
-            newJob().add(finalCommand.toString()).to(ArrayList(), ArrayList()).exec()
-        }
+        // 同一个 shell 内串行执行，顺序与调用顺序一致，也不会再触发授权弹窗
+        val result = rootShell().newJob()
+            .add(finalCommand.toString())
+            .to(ArrayList(), ArrayList())
+            .exec()
         val stdout = result.out.joinToString(separator = "\n")
         val stderr = result.err.joinToString(separator = "\n")
 
@@ -89,7 +92,7 @@ class WebViewInterface(
             finalCommand.append(command).append(" ")
             JSONArray(args).let { argsArray ->
                 for (i in 0 until argsArray.length()) {
-                    finalCommand.append(argsArray.getString(i))
+                    finalCommand.append(shellQuote(argsArray.getString(i)))
                     finalCommand.append(" ")
                 }
             }
@@ -97,7 +100,8 @@ class WebViewInterface(
             finalCommand.append(command)
         }
 
-        val shell = createRootShell(true)
+        // 共享 shell，绝不能 close()，否则整个 App 的 root 通道会被一起杀掉
+        val shell = rootShell()
 
         val emitData = fun(name: String, data: String) {
             val jsCode =
@@ -148,8 +152,6 @@ class WebViewInterface(
                     webView.evaluateJavascript(emitErrCode, null)
                 }
             }
-        }.whenComplete { _, _ ->
-            runCatching { shell.close() }
         }
     }
 
@@ -183,6 +185,9 @@ class WebViewInterface(
         return currentModuleInfo.toString()
     }
 }
+
+/** 把任意字符串安全地包成单个 shell 参数 */
+private fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
 
 fun hideSystemUI(window: Window) =
     WindowInsetsControllerCompat(window, window.decorView).let { controller ->
