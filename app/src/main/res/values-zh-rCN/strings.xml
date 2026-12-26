@@ -74,8 +74,14 @@
     <string name="settings_shortcuts_section">快捷方式</string>
     <string name="settings_shortcuts">桌面快捷方式</string>
     <string name="settings_about">关于</string>
-    <string name="settings_author">作者：酷安@l奋斗的小青年</string>
+    <string name="settings_app_desc">一个独立的 KernelSU WebUI 客户端，用于在 Magisk、KernelSU 和 APatch 上打开和浏览模块的 WebUI 页面。支持为模块创建桌面快捷方式，自定义图标与名称，并提供 One UI 风格的界面。</string>
+    <string name="settings_changelog">更新记录</string>
+    <string name="settings_project_url">项目地址</string>
+    <string name="project_url">https://github.com/24kshare/KsuWebUI-Plus</string>
     <string name="settings_version">版本 %s</string>
+    <string name="changelog_empty">暂无更新记录</string>
+    <string name="changelog_title">更新记录</string>
+    <string name="changelog_close">关闭</string>
     <string name="webui_load_failed">WebUI 加载失败</string>
     <string name="webui_load_failed_message">无法加载模块页面。</string>
     <string name="shortcut_list_title">桌面快捷方式</string>
